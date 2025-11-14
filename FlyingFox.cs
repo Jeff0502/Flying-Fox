@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
+using FlyingFox.Components;
 using System.Reflection.Metadata;
 
 namespace FlyingFox
@@ -36,14 +37,20 @@ namespace FlyingFox
 
         private Matrix scale;
 
+        private RectCollider r1 = new RectCollider(new Vector2(5, 20), 10, 10);
+
+        private RectCollider r2 = new RectCollider(new Vector2(10, 20), 10, 10);
+
+        private ColliderSystem colliderSystem;
+
+        public static Texture2D debugTexture;
+
         public Flyingfox()
         {
             _graphics = new GraphicsDeviceManager(this);
             Content.RootDirectory = "Content";
             IsMouseVisible = true;
             _graphics.IsFullScreen = true;
-
-
         }
 
         protected override void Initialize()
@@ -51,15 +58,22 @@ namespace FlyingFox
             // TODO: Add your initialization logic here
             registry = new Registry(100);
 
+            colliderSystem = new ColliderSystem(registry, MAP_WIDTH, MAP_HEIGHT, 30);
+            registry.AddComponent(2, r1);
+            registry.AddComponent(3, r2);
+
+            colliderSystem.RegisterColliders(registry);
+
             // Create the virtual 'display'
-            _graphics.PreferredBackBufferWidth = VIRTUAL_WIDTH;
-            _graphics.PreferredBackBufferHeight = VIRTUAL_HEIGHT;
-            _graphics.ApplyChanges();
 
             SCREEN_WIDTH = _graphics.GraphicsDevice.Adapter.CurrentDisplayMode.Width;
             SCREEN_HEIGHT = _graphics.GraphicsDevice.Adapter.CurrentDisplayMode.Height;
 
-            renderTarget = new RenderTarget2D(_graphics.GraphicsDevice, SCREEN_WIDTH, SCREEN_HEIGHT);
+            _graphics.PreferredBackBufferWidth = SCREEN_WIDTH;
+            _graphics.PreferredBackBufferHeight = SCREEN_HEIGHT;
+            _graphics.ApplyChanges();
+
+            renderTarget = new RenderTarget2D(_graphics.GraphicsDevice, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
 
             scale = Matrix.CreateScale((float)SCREEN_WIDTH / VIRTUAL_WIDTH, (float)SCREEN_HEIGHT / VIRTUAL_HEIGHT, 1.0f);
 
@@ -71,9 +85,11 @@ namespace FlyingFox
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             textureAtlas = new TextureAtlas(Content.Load<Texture2D>("assets"), GraphicsDevice);
-            // TODO: use this.Content to load your game content here
+            debugTexture = Content.Load<Texture2D>("DebugTexture");
+
             systemManager.AddSystem(new PlayerSystem(registry));
             systemManager.AddSystem(new RigidbodySystem(registry));
+            systemManager.AddSystem(new SpriteSystem(registry));
         }
 
         protected override void Update(GameTime gameTime)
@@ -84,7 +100,8 @@ namespace FlyingFox
             float deltaTime = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
             systemManager.Update(registry, deltaTime);
-            // TODO: Add your update logic here
+            r1.Update();
+            r2.Update();
 
             base.Update(gameTime);
         }
@@ -95,23 +112,17 @@ namespace FlyingFox
             _spriteBatch.GraphicsDevice.SetRenderTarget(renderTarget);
             _spriteBatch.GraphicsDevice.Clear(Color.CornflowerBlue);
 
-
-            View<Sprite> view = registry.View<Sprite>();
-
             // TODO: Add your drawing code here
             _spriteBatch.Begin();
+            systemManager.Draw(registry, _spriteBatch);
 
-            foreach (Entity e in view)
-            {
-                Sprite s = registry.GetComponent<Sprite>(e);
 
-                s.Draw(_spriteBatch);
-            }
+            r1.Draw(_spriteBatch);
+            r2.Draw(_spriteBatch);
 
             _spriteBatch.End();
 
             // Draw to screen
-
             _spriteBatch.GraphicsDevice.SetRenderTarget(null);
             _spriteBatch.Begin(SpriteSortMode.FrontToBack, null, SamplerState.PointClamp, null, null, null, scale);
             _spriteBatch.Draw(renderTarget, Vector2.Zero, Color.White);

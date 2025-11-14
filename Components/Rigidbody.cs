@@ -4,7 +4,7 @@ using System;
 
 namespace FlyingFox.Components
 {
-    internal class Rigidbody : IRigidBody
+    internal struct Rigidbody : IRigidBody
     {
         public int mass = 1;
 
